@@ -1,0 +1,1631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AetherCalc — Studio Calculator & Python Engine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #090d16;
+      --bg-glow-1: rgba(99, 102, 241, 0.22);
+      --bg-glow-2: rgba(16, 185, 129, 0.14);
+      --bg-glow-3: rgba(236, 72, 153, 0.12);
+      --panel-bg: rgba(17, 24, 39, 0.72);
+      --panel-border: rgba(255, 255, 255, 0.09);
+      --panel-highlight: rgba(255, 255, 255, 0.04);
+      --display-bg: rgba(7, 11, 20, 0.75);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #6366f1;
+      --accent-hover: #818cf8;
+      --accent-soft: rgba(99, 102, 241, 0.18);
+      --emerald: #10b981;
+      --emerald-soft: rgba(16, 185, 129, 0.16);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.16);
+      --rose: #f43f5e;
+      --rose-soft: rgba(244, 63, 94, 0.16);
+      --btn-num: rgba(30, 41, 59, 0.72);
+      --btn-num-hover: rgba(51, 65, 85, 0.9);
+      --btn-fn: rgba(15, 23, 42, 0.85);
+      --btn-fn-hover: rgba(30, 41, 59, 0.95);
+      --shadow-xl: 0 28px 70px -12px rgba(0, 0, 0, 0.65);
+      --radius-xl: 28px;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      --transition: 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    body.light-theme {
+      --bg-canvas: #eef2f7;
+      --bg-glow-1: rgba(99, 102, 241, 0.16);
+      --bg-glow-2: rgba(16, 185, 129, 0.12);
+      --bg-glow-3: rgba(14, 165, 233, 0.12);
+      --panel-bg: rgba(255, 255, 255, 0.78);
+      --panel-border: rgba(15, 23, 42, 0.08);
+      --panel-highlight: rgba(255, 255, 255, 0.6);
+      --display-bg: rgba(241, 245, 249, 0.85);
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --btn-num: rgba(255, 255, 255, 0.88);
+      --btn-num-hover: rgba(241, 245, 249, 1);
+      --btn-fn: rgba(226, 232, 240, 0.72);
+      --btn-fn-hover: rgba(203, 213, 225, 0.9);
+      --shadow-xl: 0 24px 60px -15px rgba(15, 23, 42, 0.16);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      font-family: var(--font-sans);
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Ambient Mesh Background */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 15% 20%, var(--bg-glow-1), transparent 45%),
+        radial-gradient(circle at 85% 25%, var(--bg-glow-2), transparent 45%),
+        radial-gradient(circle at 50% 85%, var(--bg-glow-3), transparent 50%);
+    }
+
+    .ambient-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
+      background-size: 40px 40px;
+      mask-image: radial-gradient(ellipse at center, black 35%, transparent 80%);
+    }
+
+    /* App Container */
+    .app-shell {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 24px 20px 44px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Top Bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 20px;
+      background: var(--panel-bg);
+      backdrop-filter: blur(22px) saturate(150%);
+      -webkit-backdrop-filter: blur(22px) saturate(150%);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.25);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), #06b6d4);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      box-shadow: 0 8px 20px -4px rgba(99, 102, 241, 0.55);
+    }
+
+    .brand-title {
+      font-size: 1.08rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-sub {
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+    }
+
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .pill-group {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: var(--radius-sm);
+      background: var(--display-bg);
+      border: 1px solid var(--panel-border);
+    }
+
+    .pill-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .pill-btn.active {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--panel-border);
+      background: var(--panel-bg);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 8px 13px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .icon-btn:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    /* Main Workspace Grid */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(340px, 460px) 1fr;
+      gap: 22px;
+      align-items: start;
+    }
+
+    @media (max-width: 920px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Calculator Card */
+    .calc-card {
+      background: var(--panel-bg);
+      backdrop-filter: blur(26px) saturate(160%);
+      -webkit-backdrop-filter: blur(26px) saturate(160%);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius-xl);
+      padding: 20px;
+      box-shadow: var(--shadow-xl);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Display Screen */
+    .display-box {
+      background: var(--display-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      min-height: 126px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .display-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.72rem;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+
+    .status-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .badge {
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-weight: 600;
+      background: var(--panel-highlight);
+      border: 1px solid var(--panel-border);
+      color: var(--text-secondary);
+    }
+
+    .badge.active-mem {
+      background: var(--emerald-soft);
+      color: var(--emerald);
+      border-color: rgba(16, 185, 129, 0.3);
+    }
+
+    .copy-mini-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 5px;
+      transition: var(--transition);
+    }
+
+    .copy-mini-btn:hover {
+      background: var(--accent-soft);
+      color: var(--accent-hover);
+    }
+
+    .expression-line {
+      font-family: var(--font-mono);
+      font-size: 0.92rem;
+      color: var(--text-secondary);
+      text-align: right;
+      min-height: 22px;
+      white-space: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .expression-line::-webkit-scrollbar {
+      display: none;
+    }
+
+    .result-line {
+      font-family: var(--font-mono);
+      font-size: 2.35rem;
+      font-weight: 600;
+      line-height: 1.15;
+      text-align: right;
+      letter-spacing: -0.03em;
+      color: var(--text-primary);
+      overflow-x: auto;
+      scrollbar-width: none;
+      transition: font-size 120ms ease;
+    }
+
+    .result-line::-webkit-scrollbar {
+      display: none;
+    }
+
+    .result-line.error {
+      color: var(--rose);
+      font-size: 1.45rem;
+    }
+
+    /* Memory Bar */
+    .memory-strip {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 7px;
+    }
+
+    .mem-btn {
+      border: 1px solid var(--panel-border);
+      background: var(--panel-highlight);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 7px 4px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .mem-btn:hover {
+      background: var(--accent-soft);
+      color: var(--accent-hover);
+      border-color: rgba(99, 102, 241, 0.35);
+    }
+
+    /* Scientific Drawer */
+    .sci-panel {
+      display: none;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--panel-border);
+    }
+
+    .sci-panel.open {
+      display: grid;
+      animation: fadeSlide 180ms ease;
+    }
+
+    @keyframes fadeSlide {
+      from {
+        opacity: 0;
+        transform: translateY(-6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Main Keypad */
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .key {
+      border: 1px solid var(--panel-border);
+      background: var(--btn-num);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 1.15rem;
+      font-weight: 600;
+      height: 56px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: var(--transition);
+      user-select: none;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+    }
+
+    .key:hover, .key.pressed {
+      background: var(--btn-num-hover);
+      transform: translateY(-1.5px);
+      border-color: rgba(148, 163, 184, 0.25);
+    }
+
+    .key:active, .key.pressed {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .key.sci-key {
+      height: 42px;
+      font-size: 0.82rem;
+      font-family: var(--font-mono);
+      background: var(--btn-fn);
+      color: var(--text-secondary);
+      border-radius: 11px;
+    }
+
+    .key.sci-key:hover {
+      color: var(--text-primary);
+      background: var(--btn-fn-hover);
+    }
+
+    .key.fn {
+      background: var(--btn-fn);
+      color: var(--text-secondary);
+      font-size: 1rem;
+    }
+
+    .key.fn:hover {
+      background: var(--btn-fn-hover);
+      color: var(--text-primary);
+    }
+
+    .key.op {
+      background: var(--accent-soft);
+      color: var(--accent-hover);
+      border-color: rgba(99, 102, 241, 0.28);
+      font-family: var(--font-mono);
+      font-size: 1.25rem;
+    }
+
+    .key.op:hover {
+      background: rgba(99, 102, 241, 0.28);
+      color: #fff;
+    }
+
+    .key.clear {
+      background: var(--rose-soft);
+      color: var(--rose);
+      border-color: rgba(244, 63, 94, 0.28);
+      font-size: 0.95rem;
+    }
+
+    .key.clear:hover {
+      background: rgba(244, 63, 94, 0.28);
+      color: #fff;
+    }
+
+    .key.equals {
+      background: linear-gradient(135deg, var(--accent), #4f46e5);
+      color: #fff;
+      border: none;
+      font-size: 1.4rem;
+      box-shadow: 0 10px 24px -6px rgba(99, 102, 241, 0.65);
+    }
+
+    .key.equals:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1.5px);
+    }
+
+    .key.span-2 {
+      grid-column: span 2;
+    }
+
+    /* Side Studio Panel (History + Python Script) */
+    .side-panel {
+      background: var(--panel-bg);
+      backdrop-filter: blur(26px) saturate(160%);
+      -webkit-backdrop-filter: blur(26px) saturate(160%);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius-xl);
+      padding: 20px;
+      box-shadow: var(--shadow-xl);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-height: 548px;
+    }
+
+    .tabs-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid var(--panel-border);
+      padding-bottom: 12px;
+    }
+
+    .tab-list {
+      display: flex;
+      gap: 6px;
+    }
+
+    .tab-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .tab-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent-hover);
+      border-color: rgba(99, 102, 241, 0.3);
+    }
+
+    .tab-content {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+    }
+
+    .tab-content.active {
+      display: flex;
+    }
+
+    /* History List */
+    .history-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .danger-link {
+      border: none;
+      background: transparent;
+      color: var(--rose);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+
+    .danger-link:hover {
+      background: var(--rose-soft);
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 430px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .history-item {
+      background: var(--display-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: var(--transition);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .history-item:hover {
+      border-color: var(--accent);
+      transform: translateX(2px);
+    }
+
+    .history-expr {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      word-break: break-all;
+    }
+
+    .history-val {
+      font-family: var(--font-mono);
+      font-size: 1.08rem;
+      font-weight: 600;
+      color: var(--emerald);
+      text-align: right;
+    }
+
+    .empty-state {
+      flex: 1;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      line-height: 1.6;
+    }
+
+    /* Python Script Studio */
+    .py-info {
+      background: var(--emerald-soft);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      color: var(--text-primary);
+      border-radius: var(--radius-md);
+      padding: 11px 14px;
+      font-size: 0.8rem;
+      line-height: 1.5;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .py-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .code-frame {
+      position: relative;
+      background: #070b14;
+      color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      font-family: var(--font-mono);
+      font-size: 0.77rem;
+      line-height: 1.6;
+      max-height: 360px;
+      overflow: auto;
+      tab-size: 4;
+    }
+
+    .code-frame pre {
+      margin: 0;
+      white-space: pre;
+    }
+
+    .py-kw { color: #c084fc; }
+    .py-fn { color: #38bdf8; }
+    .py-str { color: #34d399; }
+    .py-num { color: #fbbf24; }
+    .py-cmt { color: #64748b; font-style: italic; }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 220ms ease;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      z-index: 100;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .shortcut-hint {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      text-align: center;
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-bg">
+    <div class="ambient-grid"></div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">∑</div>
+        <div>
+          <div class="brand-title">AetherCalc Studio</div>
+          <div class="brand-sub">Standard &amp; Scientific Calculator + Standalone Python Engine</div>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="pill-group" role="group" aria-label="Calculator Mode">
+          <button class="pill-btn active" id="modeStandardBtn" type="button">Standard</button>
+          <button class="pill-btn" id="modeScientificBtn" type="button">Scientific</button>
+        </div>
+
+        <div class="pill-group" role="group" aria-label="Angle Unit">
+          <button class="pill-btn active" id="degBtn" type="button">DEG</button>
+          <button class="pill-btn" id="radBtn" type="button">RAD</button>
+        </div>
+
+        <button class="icon-btn" id="themeToggleBtn" type="button" title="Toggle Light / Dark Theme">
+          <span id="themeIcon">☀</span>
+          <span id="themeLabel">Light</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Left: Calculator -->
+      <section class="calc-card" aria-label="Calculator">
+        <div class="display-box">
+          <div class="display-meta">
+            <div class="status-badges">
+              <span class="badge" id="angleBadge">DEG</span>
+              <span class="badge" id="memBadge">MEM: 0</span>
+            </div>
+            <button class="copy-mini-btn" id="copyResultBtn" type="button" title="Copy Result">Copy Result</button>
+          </div>
+          <div class="expression-line" id="expressionDisplay" title="Current Expression"></div>
+          <div class="result-line" id="resultDisplay">0</div>
+        </div>
+
+        <!-- Memory Strip -->
+        <div class="memory-strip">
+          <button class="mem-btn" type="button" data-mem="MC" title="Memory Clear">MC</button>
+          <button class="mem-btn" type="button" data-mem="MR" title="Memory Recall">MR</button>
+          <button class="mem-btn" type="button" data-mem="M+" title="Memory Add">M+</button>
+          <button class="mem-btn" type="button" data-mem="M-" title="Memory Subtract">M-</button>
+          <button class="mem-btn" type="button" data-mem="MS" title="Memory Store">MS</button>
+        </div>
+
+        <!-- Scientific Functions Drawer -->
+        <div class="sci-panel" id="sciPanel">
+          <button class="key sci-key" type="button" data-fn="sin">sin</button>
+          <button class="key sci-key" type="button" data-fn="cos">cos</button>
+          <button class="key sci-key" type="button" data-fn="tan">tan</button>
+          <button class="key sci-key" type="button" data-fn="log10">log</button>
+          <button class="key sci-key" type="button" data-fn="ln">ln</button>
+
+          <button class="key sci-key" type="button" data-fn="asin">sin⁻¹</button>
+          <button class="key sci-key" type="button" data-fn="acos">cos⁻¹</button>
+          <button class="key sci-key" type="button" data-fn="atan">tan⁻¹</button>
+          <button class="key sci-key" type="button" data-fn="sqrt">√x</button>
+          <button class="key sci-key" type="button" data-fn="cbrt">∛x</button>
+
+          <button class="key sci-key" type="button" data-fn="sq">x²</button>
+          <button class="key sci-key" type="button" data-fn="cube">x³</button>
+          <button class="key sci-key" type="button" data-fn="inv">1/x</button>
+          <button class="key sci-key" type="button" data-fn="fact">n!</button>
+          <button class="key sci-key" type="button" data-fn="abs">|x|</button>
+
+          <button class="key sci-key" type="button" data-insert="(">(</button>
+          <button class="key sci-key" type="button" data-insert=")">)</button>
+          <button class="key sci-key" type="button" data-const="PI">π</button>
+          <button class="key sci-key" type="button" data-const="E">e</button>
+          <button class="key sci-key" type="button" data-insert="^">xʸ</button>
+        </div>
+
+        <!-- Standard Keypad -->
+        <div class="keypad" id="keypad">
+          <button class="key clear" type="button" data-action="clear">AC</button>
+          <button class="key fn" type="button" data-action="backspace" title="Backspace">⌫</button>
+          <button class="key fn" type="button" data-action="percent" title="Percentage">%</button>
+          <button class="key op" type="button" data-insert="÷">÷</button>
+
+          <button class="key" type="button" data-insert="7">7</button>
+          <button class="key" type="button" data-insert="8">8</button>
+          <button class="key" type="button" data-insert="9">9</button>
+          <button class="key op" type="button" data-insert="×">×</button>
+
+          <button class="key" type="button" data-insert="4">4</button>
+          <button class="key" type="button" data-insert="5">5</button>
+          <button class="key" type="button" data-insert="6">6</button>
+          <button class="key op" type="button" data-insert="-">−</button>
+
+          <button class="key" type="button" data-insert="1">1</button>
+          <button class="key" type="button" data-insert="2">2</button>
+          <button class="key" type="button" data-insert="3">3</button>
+          <button class="key op" type="button" data-insert="+">+</button>
+
+          <button class="key fn" type="button" data-action="sign" title="Toggle Sign">+/−</button>
+          <button class="key" type="button" data-insert="0">0</button>
+          <button class="key" type="button" data-insert=".">.</button>
+          <button class="key equals" type="button" data-action="equals">=</button>
+        </div>
+
+        <div class="shortcut-hint">
+          Keyboard supported: <code>0-9</code>, <code>+ - * / ^ % ( )</code>, <code>Enter</code> to calculate, <code>Backspace</code>, <code>Esc</code>
+        </div>
+      </section>
+
+      <!-- Right: History & Embedded Python Script -->
+      <aside class="side-panel" aria-label="Calculation History and Python Script">
+        <div class="tabs-header">
+          <div class="tab-list" role="tablist">
+            <button class="tab-btn active" id="tabHistoryBtn" type="button" role="tab">History</button>
+            <button class="tab-btn" id="tabPythonBtn" type="button" role="tab">Python Script (.py)</button>
+          </div>
+          <span class="badge" id="historyCountBadge">0 items</span>
+        </div>
+
+        <!-- History Tab -->
+        <div class="tab-content active" id="tabHistory">
+          <div class="history-toolbar">
+            <span>Click any entry to load it back into the calculator</span>
+            <button class="danger-link" id="clearHistoryBtn" type="button">Clear All</button>
+          </div>
+          <div class="history-list" id="historyList">
+            <div class="empty-state" id="emptyHistory">
+              No calculations yet.<br />Perform an operation on the left and it will appear here.
+            </div>
+          </div>
+        </div>
+
+        <!-- Python Script Tab -->
+        <div class="tab-content" id="tabPython">
+          <div class="py-info">
+            <span>
+              <strong>Standalone Python CLI &amp; Evaluator:</strong> Included below so you can run or import the exact same math engine in Python (<code>python calculator.py</code>).
+            </span>
+          </div>
+
+          <div class="py-actions">
+            <button class="icon-btn" id="copyPythonBtn" type="button">Copy Python Code</button>
+            <button class="icon-btn" id="downloadPythonBtn" type="button">Download calculator.py</button>
+            <button class="icon-btn" id="syncExprPythonBtn" type="button">Inject Current Expr</button>
+          </div>
+
+          <div class="code-frame">
+            <pre id="pythonCodeBlock"></pre>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Embedded Python Script Source (Single-File Deliverable) -->
+  <script type="text/python" id="python-source">
+#!/usr/bin/env python3
+"""
+AetherCalc Python Engine
+A safe, standalone scientific & standard calculator module and interactive CLI.
+Run directly: python calculator.py
+"""
+
+from __future__ import annotations
+
+import ast
+import math
+import operator as op
+from typing import Callable, Dict, List, Union
+
+Number = Union[int, float]
+
+
+class CalculationError(Exception):
+    """Raised when a mathematical or syntax error occurs."""
+
+
+class ScientificCalculator:
+    """Safe expression evaluator supporting arithmetic, powers, and math functions."""
+
+    BINARY_OPS: Dict[type, Callable[[float, float], float]] = {
+        ast.Add: op.add,
+        ast.Sub: op.sub,
+        ast.Mult: op.mul,
+        ast.Div: op.truediv,
+        ast.FloorDiv: op.floordiv,
+        ast.Mod: op.mod,
+        ast.Pow: op.pow,
+    }
+
+    UNARY_OPS: Dict[type, Callable[[float], float]] = {
+        ast.UAdd: op.pos,
+        ast.USub: op.neg,
+    }
+
+    CONSTANTS: Dict[str, float] = {
+        "PI": math.pi,
+        "E": math.e,
+        "TAU": math.tau,
+    }
+
+    def __init__(self, angle_mode: str = "DEG") -> None:
+        self.angle_mode = angle_mode.upper() if angle_mode.upper() in ("DEG", "RAD") else "DEG"
+        self.memory: float = 0.0
+        self.history: List[str] = []
+
+    def _to_radians(self, angle: float) -> float:
+        return math.radians(angle) if self.angle_mode == "DEG" else angle
+
+    def _from_radians(self, radians_val: float) -> float:
+        return math.degrees(radians_val) if self.angle_mode == "DEG" else radians_val
+
+    def _functions(self) -> Dict[str, Callable[..., float]]:
+        return {
+            "sin": lambda x: math.sin(self._to_radians(x)),
+            "cos": lambda x: math.cos(self._to_radians(x)),
+            "tan": lambda x: math.tan(self._to_radians(x)),
+            "asin": lambda x: self._from_radians(math.asin(x)),
+            "acos": lambda x: self._from_radians(math.acos(x)),
+            "atan": lambda x: self._from_radians(math.atan(x)),
+            "sqrt": math.sqrt,
+            "cbrt": lambda x: math.copysign(abs(x) ** (1.0 / 3.0), x),
+            "log": math.log10,
+            "log10": math.log10,
+            "ln": math.log,
+            "abs": abs,
+            "fact": self._factorial,
+            "factorial": self._factorial,
+            "round": round,
+        }
+
+    @staticmethod
+    def _factorial(n: float) -> float:
+        if n < 0 or int(n) != n:
+            raise CalculationError("Factorial requires a non-negative integer.")
+        if n > 170:
+            raise CalculationError("Overflow: factorial value too large.")
+        return float(math.factorial(int(n)))
+
+    @staticmethod
+    def _normalize(expression: str) -> str:
+        expr = expression.strip()
+        replacements = {
+            "×": "*",
+            "÷": "/",
+            "−": "-",
+            "^": "**",
+            "π": "PI",
+        }
+        for old, new in replacements.items():
+            expr = expr.replace(old, new)
+        return expr
+
+    def evaluate(self, expression: str) -> float:
+        cleaned = self._normalize(expression)
+        if not cleaned:
+            raise CalculationError("Empty expression.")
+
+        try:
+            tree = ast.parse(cleaned, mode="eval")
+        except SyntaxError as exc:
+            raise CalculationError("Invalid syntax.") from exc
+
+        result = self._eval_node(tree.body)
+        if isinstance(result, float) and (math.isnan(result) or math.isinf(result)):
+            raise CalculationError("Math domain or overflow error.")
+
+        entry = f"{expression.strip()} = {self.format_number(result)}"
+        self.history.append(entry)
+        return result
+
+    def _eval_node(self, node: ast.AST) -> float:
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+            return float(node.value)
+
+        if isinstance(node, ast.Name):
+            if node.id in self.CONSTANTS:
+                return self.CONSTANTS[node.id]
+            raise CalculationError(f"Unknown identifier: {node.id}")
+
+        if isinstance(node, ast.UnaryOp) and type(node.op) in self.UNARY_OPS:
+            operand = self._eval_node(node.operand)
+            return self.UNARY_OPS[type(node.op)](operand)
+
+        if isinstance(node, ast.BinOp) and type(node.op) in self.BINARY_OPS:
+            left = self._eval_node(node.left)
+            right = self._eval_node(node.right)
+            if isinstance(node.op, (ast.Div, ast.FloorDiv, ast.Mod)) and right == 0:
+                raise CalculationError("Cannot divide by zero.")
+            return self.BINARY_OPS[type(node.op)](left, right)
+
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            funcs = self._functions()
+            func_name = node.func.id
+            if func_name not in funcs:
+                raise CalculationError(f"Unsupported function: {func_name}")
+            args = [self._eval_node(arg) for arg in node.args]
+            try:
+                return float(funcs[func_name](*args))
+            except (ValueError, ZeroDivisionError, OverflowError) as exc:
+                raise CalculationError(f"Math error in {func_name}()") from exc
+
+        raise CalculationError("Unsupported expression construct.")
+
+    @staticmethod
+    def format_number(value: float) -> str:
+        rounded = round(value, 12)
+        if rounded.is_integer():
+            return str(int(rounded))
+        return f"{rounded:g}"
+
+
+def run_cli() -> None:
+    calc = ScientificCalculator(angle_mode="DEG")
+    print("=== AetherCalc Python CLI ===")
+    print("Type expressions (e.g., 2 + 3 * 4, sin(30), sqrt(144), 2^8).")
+    print("Commands: mode deg|rad, history, clear, exit\n")
+
+    while True:
+        try:
+            raw = input("calc> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print("\nGoodbye!")
+            break
+
+        if not raw:
+            continue
+        lower = raw.lower()
+        if lower in ("exit", "quit"):
+            print("Goodbye!")
+            break
+        if lower == "history":
+            for item in calc.history:
+                print(" ", item)
+            continue
+        if lower.startswith("mode "):
+            target = lower.split()[1].upper()
+            if target in ("DEG", "RAD"):
+                calc.angle_mode = target
+                print(f"Angle mode set to {calc.angle_mode}")
+            else:
+                print("Use 'mode deg' or 'mode rad'")
+            continue
+
+        try:
+            val = calc.evaluate(raw)
+            print("=", calc.format_number(val))
+        except CalculationError as err:
+            print("Error:", err)
+
+
+if __name__ == "__main__":
+    run_cli()
+  </script>
+
+  <!-- Interactive Calculator & Studio Logic -->
+  <script>
+    (() => {
+      const state = {
+        expr: "",
+        result: "0",
+        isError: false,
+        justEvaluated: false,
+        angleMode: "DEG", // "DEG" or "RAD"
+        memory: 0,
+        history: []
+      };
+
+      // DOM References
+      const expressionDisplay = document.getElementById("expressionDisplay");
+      const resultDisplay = document.getElementById("resultDisplay");
+      const angleBadge = document.getElementById("angleBadge");
+      const memBadge = document.getElementById("memBadge");
+      const sciPanel = document.getElementById("sciPanel");
+      const modeStandardBtn = document.getElementById("modeStandardBtn");
+      const modeScientificBtn = document.getElementById("modeScientificBtn");
+      const degBtn = document.getElementById("degBtn");
+      const radBtn = document.getElementById("radBtn");
+      const themeToggleBtn = document.getElementById("themeToggleBtn");
+      const themeIcon = document.getElementById("themeIcon");
+      const themeLabel = document.getElementById("themeLabel");
+      const copyResultBtn = document.getElementById("copyResultBtn");
+      const historyList = document.getElementById("historyList");
+      const emptyHistory = document.getElementById("emptyHistory");
+      const historyCountBadge = document.getElementById("historyCountBadge");
+      const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+      const tabHistoryBtn = document.getElementById("tabHistoryBtn");
+      const tabPythonBtn = document.getElementById("tabPythonBtn");
+      const tabHistory = document.getElementById("tabHistory");
+      const tabPython = document.getElementById("tabPython");
+      const pythonCodeBlock = document.getElementById("pythonCodeBlock");
+      const copyPythonBtn = document.getElementById("copyPythonBtn");
+      const downloadPythonBtn = document.getElementById("downloadPythonBtn");
+      const syncExprPythonBtn = document.getElementById("syncExprPythonBtn");
+      const toast = document.getElementById("toast");
+
+      const rawPythonSource = document.getElementById("python-source").textContent.trim();
+
+      function showToast(message) {
+        toast.textContent = message;
+        toast.classList.add("show");
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => {
+          toast.classList.remove("show");
+        }, 2100);
+      }
+
+      function escapeHtml(str) {
+        return str
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+      }
+
+      function highlightPython(code) {
+        const keywords = /\b(def|class|return|if|elif|else|for|in|while|try|except|import|from|as|not|and|or|True|False|None)\b/g;
+        const builtins = /\b(print|input|len|range|abs|round|float|int|str|isinstance|enumerate|dict|list)\b/g;
+        const numbers = /\b\d+(\.\d+)?\b/g;
+        const strings = /("""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/g;
+        const comments = /(#.*$)/gm;
+
+        const tokens = [];
+        const placeholder = (cls, match) => {
+          const id = `@@TOK_${tokens.length}@@`;
+          tokens.push(`<span class="${cls}">${escapeHtml(match)}</span>`);
+          return id;
+        };
+
+        let working = code
+          .replace(comments, (m) => placeholder("py-cmt", m))
+          .replace(strings, (m) => placeholder("py-str", m));
+
+        working = escapeHtml(working)
+          .replace(keywords, '<span class="py-kw">$1</span>')
+          .replace(builtins, '<span class="py-fn">$1</span>')
+          .replace(numbers, '<span class="py-num">$1</span>');
+
+        tokens.forEach((html, idx) => {
+          working = working.replace(`@@TOK_${idx}@@`, html);
+        });
+
+        return working;
+      }
+
+      pythonCodeBlock.innerHTML = highlightPython(rawPythonSource);
+
+      function factorial(n) {
+        if (n < 0 || !Number.isInteger(n)) {
+          throw new Error("Factorial needs a non-negative integer");
+        }
+        if (n > 170) {
+          throw new Error("Overflow: value too large");
+        }
+        let res = 1;
+        for (let i = 2; i <= n; i++) res *= i;
+        return res;
+      }
+
+      function toRadians(deg) {
+        return (deg * Math.PI) / 180;
+      }
+
+      function fromRadians(rad) {
+        return (rad * 180) / Math.PI;
+      }
+
+      function formatNumber(num) {
+        if (typeof num !== "number" || !Number.isFinite(num)) {
+          throw new Error("Math domain or overflow error");
+        }
+        const rounded = Math.round((num + Number.EPSILON) * 1e12) / 1e12;
+        if (Object.is(rounded, -0)) return "0";
+        return String(rounded);
+      }
+
+      function evaluateExpression(rawExpr) {
+        const trimmed = rawExpr.trim();
+        if (!trimmed) return 0;
+
+        const trigSin = (x) => Math.sin(state.angleMode === "DEG" ? toRadians(x) : x);
+        const trigCos = (x) => Math.cos(state.angleMode === "DEG" ? toRadians(x) : x);
+        const trigTan = (x) => {
+          const rad = state.angleMode === "DEG" ? toRadians(x) : x;
+          if (Math.abs(Math.cos(rad)) < 1e-15) {
+            throw new Error("Undefined (tan 90°)");
+          }
+          return Math.tan(rad);
+        };
+        const trigAsin = (x) => {
+          const v = Math.asin(x);
+          return state.angleMode === "DEG" ? fromRadians(v) : v;
+        };
+        const trigAcos = (x) => {
+          const v = Math.acos(x);
+          return state.angleMode === "DEG" ? fromRadians(v) : v;
+        };
+        const trigAtan = (x) => {
+          const v = Math.atan(x);
+          return state.angleMode === "DEG" ? fromRadians(v) : v;
+        };
+
+        // Transform visual tokens into JS math expression
+        let jsExpr = trimmed
+          .replace(/×/g, "*")
+          .replace(/÷/g, "/")
+          .replace(/−/g, "-")
+          .replace(/\^/g, "**")
+          .replace(/π/g, `(${Math.PI})`)
+          .replace(/\be\b/g, `(${Math.E})`)
+          .replace(/(\d+(?:\.\d+)?)%/g, "($1/100)");
+
+        // Implicit multiplication: e.g. 2(3), )2, 2sin(30), )sin(30)
+        jsExpr = jsExpr
+          .replace(/(\d|\))\s*\(/g, "$1*(")
+          .replace(/\)\s*(\d)/g, ")*$1");
+
+        // Validate allowed characters & identifiers
+        const allowedIdentifiers = new Set([
+          "sin", "cos", "tan", "asin", "acos", "atan",
+          "sqrt", "cbrt", "log10", "log", "abs", "fact", "pow", "Math"
+        ]);
+
+        const strippedForCheck = jsExpr
+          .replace(/\b[a-zA-Z_][a-zA-Z0-9_]*\b/g, (ident) => {
+            if (!allowedIdentifiers.has(ident)) {
+              throw new Error(`Invalid token: ${ident}`);
+            }
+            return "1";
+          });
+
+        if (!/^[0-9+\-*/().%\s*]*$/.test(strippedForCheck)) {
+          throw new Error("Invalid expression");
+        }
+
+        const fn = new Function(
+          "sin", "cos", "tan", "asin", "acos", "atan",
+          "sqrt", "cbrt", "log10", "log", "abs", "fact",
+          `"use strict"; return (${jsExpr});`
+        );
+
+        return fn(
+          trigSin,
+          trigCos,
+          trigTan,
+          trigAsin,
+          trigAcos,
+          trigAtan,
+          Math.sqrt,
+          Math.cbrt,
+          Math.log10,
+          Math.log,
+          Math.abs,
+          factorial
+        );
+      }
+
+      function updateDisplay() {
+        expressionDisplay.textContent = state.expr;
+        resultDisplay.textContent = state.result;
+        resultDisplay.classList.toggle("error", state.isError);
+
+        // Scale font smoothly for long numbers
+        const len = state.result.length;
+        if (!state.isError) {
+          if (len > 18) resultDisplay.style.fontSize = "1.35rem";
+          else if (len > 13) resultDisplay.style.fontSize = "1.75rem";
+          else resultDisplay.style.fontSize = "2.35rem";
+        } else {
+          resultDisplay.style.fontSize = "1.35rem";
+        }
+
+        angleBadge.textContent = state.angleMode;
+        memBadge.textContent = `MEM: ${formatNumber(state.memory)}`;
+        memBadge.classList.toggle("active-mem", state.memory !== 0);
+      }
+
+      function appendToken(token) {
+        if (state.isError) {
+          state.expr = "";
+          state.isError = false;
+        }
+
+        if (state.justEvaluated) {
+          const isOperator = ["+", "-", "×", "÷", "^"].includes(token);
+          if (isOperator) {
+            state.expr = state.result + token;
+          } else {
+            state.expr = token;
+          }
+          state.justEvaluated = false;
+        } else {
+          if (state.expr === "0" && /\d/.test(token)) {
+            state.expr = token;
+          } else {
+            state.expr += token;
+          }
+        }
+
+        state.result = state.expr || "0";
+        updateDisplay();
+      }
+
+      function applyUnaryFunction(fnName) {
+        if (state.isError) {
+          state.expr = "";
+          state.isError = false;
+        }
+
+        const target = state.expr || (state.justEvaluated ? state.result : "");
+        if (!target) {
+          state.expr = `${fnName}(`;
+          state.result = state.expr;
+          state.justEvaluated = false;
+          updateDisplay();
+          return;
+        }
+
+        // Wrap current expression or number in function call
+        const wrapped = `${fnName}(${target})`;
+        state.expr = wrapped;
+        state.justEvaluated = false;
+        calculate();
+      }
+
+      function toggleSign() {
+        if (state.isError) {
+          clearAll();
+          return;
+        }
+        const current = state.expr || state.result;
+        if (!current || current === "0") return;
+
+        if (current.startsWith("(-") && current.endsWith(")")) {
+          state.expr = current.slice(2, -1);
+        } else {
+          state.expr = `(-(${current}))`;
+        }
+        state.justEvaluated = false;
+        state.result = state.expr;
+        updateDisplay();
+      }
+
+      function clearAll() {
+        state.expr = "";
+        state.result = "0";
+        state.isError = false;
+        state.justEvaluated = false;
+        updateDisplay();
+      }
+
+      function backspace() {
+        if (state.isError) {
+          clearAll();
+          return;
+        }
+        state.justEvaluated = false;
+        state.expr = state.expr.slice(0, -1);
+        state.result = state.expr || "0";
+        updateDisplay();
+      }
+
+      function renderHistory() {
+        historyCountBadge.textContent = `${state.history.length} ${state.history.length === 1 ? "item" : "items"}`;
+        historyList.innerHTML = "";
+
+        if (state.history.length === 0) {
+          historyList.appendChild(emptyHistory);
+          return;
+        }
+
+        state.history.slice().reverse().forEach((item) => {
+          const el = document.createElement("div");
+          el.className = "history-item";
+          el.innerHTML = `
+            <div class="history-expr">${escapeHtml(item.expr)}</div>
+            <div class="history-val">= ${escapeHtml(item.result)}</div>
+          `;
+          el.addEventListener("click", () => {
+            state.expr = item.expr;
+            state.result = item.result;
+            state.isError = false;
+            state.justEvaluated = true;
+            updateDisplay();
+            showToast("Loaded from history");
+          });
+          historyList.appendChild(el);
+        });
+      }
+
+      function calculate() {
+        const exprToEval = state.expr.trim();
+        if (!exprToEval) return;
+
+        try {
+          const rawVal = evaluateExpression(exprToEval);
+          const formatted = formatNumber(rawVal);
+
+          state.history.push({ expr: exprToEval, result: formatted });
+          if (state.history.length > 50) state.history.shift();
+          renderHistory();
+
+          state.result = formatted;
+          state.isError = false;
+          state.justEvaluated = true;
+          updateDisplay();
+        } catch (err) {
+          state.result = err.message || "Error";
+          state.isError = true;
+          state.justEvaluated = false;
+          updateDisplay();
+        }
+      }
+
+      function handleMemory(action) {
+        const currentVal = parseFloat(state.result);
+        switch (action) {
+          case "MC":
+            state.memory = 0;
+            showToast("Memory cleared");
+            break;
+          case "MR":
+            appendToken(formatNumber(state.memory));
+            showToast("Memory recalled");
+            break;
+          case "MS":
+            if (!Number.isNaN(currentVal) && !state.isError) {
+              state.memory = currentVal;
+              showToast(`Stored ${formatNumber(currentVal)} in memory`);
+            }
+            break;
+          case "M+":
+            if (!Number.isNaN(currentVal) && !state.isError) {
+              state.memory += currentVal;
+              showToast("Added to memory");
+            }
+            break;
+          case "M-":
+            if (!Number.isNaN(currentVal) && !state.isError) {
+              state.memory -= currentVal;
+              showToast("Subtracted from memory");
+            }
+            break;
+        }
+        updateDisplay();
+      }
+
+      // Event Listeners: Keypad & Scientific Buttons
+      document.addEventListener("click", (e) => {
+        const btn = e.target.closest("button");
+        if (!btn) return;
+
+        if (btn.dataset.insert) {
+          appendToken(btn.dataset.insert);
+        } else if (btn.dataset.const) {
+          appendToken(btn.dataset.const === "PI" ? "π" : "e");
+        } else if (btn.dataset.fn) {
+          applyUnaryFunction(btn.dataset.fn);
+        } else if (btn.dataset.mem) {
+          handleMemory(btn.dataset.mem);
+        } else if (btn.dataset.action) {
+          const act = btn.dataset.action;
+          if (act === "clear") clearAll();
+          else if (act === "backspace") backspace();
+          else if (act === "equals") calculate();
+          else if (act === "sign") toggleSign();
+          else if (act === "percent") appendToken("%");
+        }
+      });
+
+      // Mode & Angle Controls
+      modeStandardBtn.addEventListener("click", () => {
+        modeStandardBtn.classList.add("active");
+        modeScientificBtn.classList.remove("active");
+        sciPanel.classList.remove("open");
+      });
+
+      modeScientificBtn.addEventListener("click", () => {
+        modeScientificBtn.classList.add("active");
+        modeStandardBtn.classList.remove("active");
+        sciPanel.classList.add("open");
+      });
+
+      degBtn.addEventListener("click", () => {
+        state.angleMode = "DEG";
+        degBtn.classList.add("active");
+        radBtn.classList.remove("active");
+        updateDisplay();
+      });
+
+      radBtn.addEventListener("click", () => {
+        state.angleMode = "RAD";
+        radBtn.classList.add("active");
+        degBtn.classList.remove("active");
+        updateDisplay();
+      });
+
+      // Theme Toggle
+      themeToggleBtn.addEventListener("click", () => {
+        document.body.classList.toggle("light-theme");
+        const isLight = document.body.classList.contains("light-theme");
+        themeIcon.textContent = isLight ? "☾" : "☀";
+        themeLabel.textContent = isLight ? "Dark" : "Light";
+      });
+
+      // Copy Result
+      copyResultBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(state.result);
+          showToast(`Copied "${state.result}" to clipboard`);
+        } catch {
+          showToast("Unable to access clipboard");
+        }
+      });
+
+      // Clear History
+      clearHistoryBtn.addEventListener("click", () => {
+        state.history = [];
+        renderHistory();
+        showToast("History cleared");
+      });
+
+      // Side Panel Tabs
+      tabHistoryBtn.addEventListener("click", () => {
+        tabHistoryBtn.classList.add("active");
+        tabPythonBtn.classList.remove("active");
+        tabHistory.classList.add("active");
+        tabPython.classList.remove("active");
+      });
+
+      tabPythonBtn.addEventListener("click", () => {
+        tabPythonBtn.classList.add("active");
+        tabHistoryBtn.classList.remove("active");
+        tabPython.classList.add("active");
+        tabHistory.classList.remove("active");
+      });
+
+      // Python Code Actions
+      copyPythonBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(rawPythonSource);
+          showToast("Python script copied to clipboard");
+        } catch {
+          showToast("Clipboard copy failed");
+        }
+      });
+
+      downloadPythonBtn.addEventListener("click", () => {
+        const blob = new Blob([rawPythonSource], { type: "text/x-python;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "calculator.py";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast("Downloaded calculator.py");
+      });
+
+      syncExprPythonBtn.addEventListener("click", async () => {
+        const currentExpr = state.expr || state.result;
+        const snippet = `calc = ScientificCalculator(angle_mode="${state.angleMode}")\nprint(calc.evaluate("${currentExpr.replace(/"/g, '\\"')}"))`;
+        try {
+          await navigator.clipboard.writeText(snippet);
+          showToast("Copied Python snippet for current expression");
+        } catch {
+          showToast("Could not copy snippet");
+        }
+      });
+
+      // Keyboard Support
+      document.addEventListener("keydown", (e) => {
+        if (["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+
+        const key = e.key;
+        if (/^[0-9]$/.test(key)) {
+          appendToken(key);
+        } else if (key === ".") {
+          appendToken(".");
+        } else if (key === "+") {
+          appendToken("+");
+        } else if (key === "-") {
+          appendToken("-");
+        } else if (key === "*") {
+          appendToken("×");
+        } else if (key === "/") {
+          e.preventDefault();
+          appendToken("÷");
+        } else if (key === "^") {
+          appendToken("^");
+        } else if (key === "%") {
+          appendToken("%");
+        } else if (key === "(" || key === ")") {
+          appendToken(key);
+        } else if (key === "Enter" || key === "=") {
+          e.preventDefault();
+          calculate();
+        } else if (key === "Backspace") {
+          e.preventDefault();
+          backspace();
+        } else if (key === "Escape") {
+          clearAll();
+        }
+      });
+
+      updateDisplay();
+    })();
+  </script>
+</body>
+</html>
